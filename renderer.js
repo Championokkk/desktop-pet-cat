@@ -157,6 +157,16 @@ document.addEventListener('dragstart', (e) => {
   return false;
 });
 
+async function loadSavedSkin() {
+  const dataUrl = await ipcRenderer.invoke('check-saved-skin');
+  if (dataUrl) {
+    catCustom.src = dataUrl;
+    catCustom.style.display = 'block';
+    catSvg.style.display = 'none';
+    isUsingCustomImage = true;
+  }
+}
+
 function setState(state) {
   if (actionTimeout) {
     clearTimeout(actionTimeout);
@@ -226,6 +236,8 @@ async function uploadImage() {
     catSvg.style.display = 'none';
     isUsingCustomImage = true;
 
+    ipcRenderer.send('save-skin', { filePath });
+
     spawnHeart();
     hideActionBar();
   } catch (err) {
@@ -274,6 +286,7 @@ ipcRenderer.on('context-menu-command', (event, command) => {
     catSvg.style.display = 'block';
     catSvg.innerHTML = STATE_SVGS[currentState];
     setState('idle');
+    ipcRenderer.send('delete-skin');
   } else if (['play', 'eat', 'sleep', 'idle'].includes(command)) {
     setState(command);
     spawnHeart();
@@ -314,4 +327,5 @@ actionBar.addEventListener('mouseleave', () => {
 
 document.addEventListener('DOMContentLoaded', () => {
   ipcRenderer.send('resize-window', { width: 220, height: 260 });
+  loadSavedSkin();
 });
