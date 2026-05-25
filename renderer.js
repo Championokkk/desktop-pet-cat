@@ -205,19 +205,6 @@ function spawnHeart() {
   setTimeout(() => heart.remove(), 1000);
 }
 
-function showLoading() {
-  const loader = document.createElement('div');
-  loader.className = 'loading-overlay';
-  loader.id = 'loadingOverlay';
-  loader.innerHTML = '<div class="loading-spinner"></div><div class="loading-text">🪄 抠图中...</div>';
-  document.body.appendChild(loader);
-}
-
-function hideLoading() {
-  const loader = document.getElementById('loadingOverlay');
-  if (loader) loader.remove();
-}
-
 document.querySelectorAll('.action-btn').forEach(btn => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -238,47 +225,14 @@ async function uploadImage() {
   const dataUrl = await ipcRenderer.invoke('upload-image');
   if (!dataUrl) return;
 
-  showLoading();
   hideActionBar();
 
-  try {
-    const { removeBackground } = require('@imgly/background-removal');
-    const response = await fetch(dataUrl);
-    const blob = await response.blob();
-    const resultBlob = await removeBackground(blob, {
-      model: 'medium',
-      output: {
-        format: 'image/png',
-        quality: 0.9
-      }
-    });
-    const resultDataUrl = await blobToDataUrl(resultBlob);
-
-    catCustom.src = resultDataUrl;
-    catCustom.style.display = 'block';
-    catSvg.style.display = 'none';
-    isUsingCustomImage = true;
-
-    ipcRenderer.send('save-skin-data', { petId, dataUrl: resultDataUrl });
-    spawnHeart();
-  } catch (err) {
-    console.error('Background removal failed, using original:', err);
-    catCustom.src = dataUrl;
-    catCustom.style.display = 'block';
-    catSvg.style.display = 'none';
-    isUsingCustomImage = true;
-    ipcRenderer.send('save-skin-data', { petId, dataUrl });
-  } finally {
-    hideLoading();
-  }
-}
-
-function blobToDataUrl(blob) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result);
-    reader.readAsDataURL(blob);
-  });
+  catCustom.src = dataUrl;
+  catCustom.style.display = 'block';
+  catSvg.style.display = 'none';
+  isUsingCustomImage = true;
+  ipcRenderer.send('save-skin-data', { petId, dataUrl });
+  spawnHeart();
 }
 
 let clickTimer = null;
