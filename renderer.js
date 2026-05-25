@@ -1,6 +1,7 @@
 const { ipcRenderer } = require('electron');
-const fs = require('fs');
-const path = require('path');
+
+const params = new URLSearchParams(window.location.search);
+const petId = parseInt(params.get('petId') || '0', 10);
 
 const DEFAULT_CAT_SVG = `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -158,7 +159,7 @@ document.addEventListener('dragstart', (e) => {
 });
 
 async function loadSavedSkin() {
-  const dataUrl = await ipcRenderer.invoke('check-saved-skin');
+  const dataUrl = await ipcRenderer.invoke('check-saved-skin', petId);
   if (dataUrl) {
     catCustom.src = dataUrl;
     catCustom.style.display = 'block';
@@ -204,6 +205,19 @@ function spawnHeart() {
   setTimeout(() => heart.remove(), 1000);
 }
 
+function showLoading() {
+  const loader = document.createElement('div');
+  loader.className = 'loading-overlay';
+  loader.id = 'loadingOverlay';
+  loader.innerHTML = '<div class="loading-spinner"></div><div class="loading-text">🪄 抠图中...</div>';
+  document.body.appendChild(loader);
+}
+
+function hideLoading() {
+  const loader = document.getElementById('loadingOverlay');
+  if (loader) loader.remove();
+}
+
 document.querySelectorAll('.action-btn').forEach(btn => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -221,28 +235,50 @@ document.querySelectorAll('.action-btn').forEach(btn => {
 });
 
 async function uploadImage() {
-  const filePath = await ipcRenderer.invoke('upload-image');
-  if (!filePath) return;
+  const dataUrl = await ipcRenderer.invoke('upload-image');
+  if (!dataUrl) return;
+
+  showLoading();
+  hideActionBar();
 
   try {
-    const data = fs.readFileSync(filePath);
-    const ext = path.extname(filePath).toLowerCase().replace('.', '');
-    const mimeMap = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp', svg: 'svg+xml' };
-    const mime = `image/${mimeMap[ext] || 'png'}`;
-    const base64 = data.toString('base64');
+    const { removeBackground } = require('@imgly/background-removal');
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
+    const resultBlob = await removeBackground(blob, {
+      model: 'medium',
+      output: {
+        format: 'image/png',
+        quality: 0.9
+      }
+    });
+    const resultDataUrl = await blobToDataUrl(resultBlob);
 
-    catCustom.src = `data:${mime};base64,${base64}`;
+    catCustom.src = resultDataUrl;
     catCustom.style.display = 'block';
     catSvg.style.display = 'none';
     isUsingCustomImage = true;
 
-    ipcRenderer.send('save-skin', { filePath });
-
+    ipcRenderer.send('save-skin-data', { petId, dataUrl: resultDataUrl });
     spawnHeart();
-    hideActionBar();
   } catch (err) {
-    console.error('Failed to load image:', err);
+    console.error('Background removal failed, using original:', err);
+    catCustom.src = dataUrl;
+    catCustom.style.display = 'block';
+    catSvg.style.display = 'none';
+    isUsingCustomImage = true;
+    ipcRenderer.send('save-skin-data', { petId, dataUrl });
+  } finally {
+    hideLoading();
   }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
 }
 
 let clickTimer = null;
@@ -267,14 +303,18 @@ pet.addEventListener('mouseup', (e) => {
 
 pet.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  ipcRenderer.send('show-context-menu', [
+  const menuItems = [
     { id: 'play', label: '🎾 玩小球' },
     { id: 'eat', label: '🐟 吃饭' },
     { id: 'sleep', label: '💤 睡觉' },
     { id: 'idle', label: '🐾 闲逛' },
     { id: 'upload', label: '📷 换皮肤' },
-    { id: 'reset', label: '🔄 恢复默认' }
-  ]);
+    { id: 'reset', label: '🔄 恢复默认' },
+    { id: 'sep1', label: '---' },
+    { id: 'add', label: '➕ 添加宠物' },
+    { id: 'remove', label: '🗑 删除此宠物' }
+  ];
+  ipcRenderer.send('show-context-menu', menuItems);
 });
 
 ipcRenderer.on('context-menu-command', (event, command) => {
@@ -286,7 +326,11 @@ ipcRenderer.on('context-menu-command', (event, command) => {
     catSvg.style.display = 'block';
     catSvg.innerHTML = STATE_SVGS[currentState];
     setState('idle');
-    ipcRenderer.send('delete-skin');
+    ipcRenderer.send('delete-skin', petId);
+  } else if (command === 'add') {
+    ipcRenderer.send('add-pet');
+  } else if (command === 'remove') {
+    ipcRenderer.send('remove-pet', petId);
   } else if (['play', 'eat', 'sleep', 'idle'].includes(command)) {
     setState(command);
     spawnHeart();
