@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>桌面宠物猫</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="pet" class="pet idle">
+    <div class="pet-body" id="petBody">
+      <div class="cat-svg" id="catSvg"></div>
+      <img class="cat-custom" id="catCustom" style="display:none;">
+    </div>
+    <div class="pet-shadow"></div>
+    <!-- <div class="pet-status" id="petStatus">🐱 闲逛中~</div> -->
+    <div class="pet-effects" id="petEffects"></div>
+    <div class="pet-ball" id="petBall" style="display:none;"></div>
+    <div class="pet-food" id="petFood" style="display:none;"></div>
+    <div class="zzz" id="zzz" style="display:none;">
+      <span>Z</span><span>Z</span><span>Z</span>
+    </div>
+  </div>
+
+  <div class="action-bar" id="actionBar">
+    <button class="action-btn" data-action="play" title="玩小球">🎾</button>
+    <button class="action-btn" data-action="eat" title="吃饭">🐟</button>
+    <button class="action-btn" data-action="sleep" title="睡觉">💤</button>
+    <button class="action-btn" data-action="idle" title="闲逛">🐾</button>
+    <button class="action-btn" data-action="upload" title="换皮肤">📷</button>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
